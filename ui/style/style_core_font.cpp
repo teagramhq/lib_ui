@@ -73,6 +73,9 @@ ResolvedFont::ResolvedFont(FontResolveResult result, FontVariants *modified)
 namespace {
 
 bool Started = false;
+bool FontSubstitutionsPrepared = false;
+bool CustomFontsPreloaded = false;
+bool OpenSansLoaded = false;
 
 base::flat_map<QString, int> FontFamilyIndices;
 std::vector<QString> FontFamilies;
@@ -127,18 +130,19 @@ base::flat_map<uint64, uint32> QtFontsKeys;
 
 #endif // LIB_UI_USE_PANGO
 
-bool LoadCustomFont(const QString &filePath) {
+QStringList LoadCustomFont(const QString &filePath) {
 	auto regularId = QFontDatabase::addApplicationFont(filePath);
 	if (regularId < 0) {
 		LOG(("Font Error: could not add '%1'.").arg(filePath));
-		return false;
+		return QStringList();
 	}
 
-	for (auto &family : QFontDatabase::applicationFontFamilies(regularId)) {
+	const auto families = QFontDatabase::applicationFontFamilies(regularId);
+	for (const auto &family : families) {
 		LOG(("Font: from '%1' loaded '%2'").arg(filePath, family));
 	}
 
-	return true;
+	return families;
 }
 
 [[nodiscard]] QString SystemMonospaceFont() {
@@ -387,28 +391,71 @@ struct Metrics {
 
 } // namespace
 
+bool PreloadCustomFonts() {
+	style_InitFontsResource();
+
+	const auto name = u"Open Sans"_q;
+	auto openSansLoaded = false;
+	for (const auto &file : QDir(u":/gui/fonts/"_q).entryInfoList()) {
+		auto path = file.canonicalFilePath();
+#ifdef LIB_UI_USE_PANGO
+		path = ExtractedFontPath(path);
+#endif // LIB_UI_USE_PANGO
+		const auto families = LoadCustomFont(path);
+		openSansLoaded = openSansLoaded
+			|| families.contains(name, Qt::CaseInsensitive);
+	}
+	return openSansLoaded;
+}
+
+void SetPreloadedCustomFonts(bool openSansLoaded) {
+	CustomFontsPreloaded = true;
+	OpenSansLoaded = openSansLoaded;
+}
+
+void PrepareFontSubstitutions() {
+	if (FontSubstitutionsPrepared) {
+		return;
+	}
+	FontSubstitutionsPrepared = true;
+
+	const auto name = u"Open Sans"_q;
+	QFont::insertSubstitution(name, u"Vazirmatn UI NL"_q);
+
+#ifdef Q_OS_WIN
+	QFont::insertSubstitutions(
+		name, {
+				  // https://qt-project.atlassian.net/browse/QTBUG-134052
+				  u"Ebrima"_q,
+				  // https://qt-project.atlassian.net/browse/QTBUG-94756
+				  u"Nirmala UI"_q,
+			  });
+#elif defined Q_OS_MAC // Q_OS_WIN
+	const auto list = QStringList{
+		u"STIXGeneral"_q,
+		u".SF NS Text"_q,
+		u"Helvetica Neue"_q,
+		u"Lucida Grande"_q,
+	};
+	QFont::insertSubstitutions(name, list);
+#endif				   // Q_OS_MAC
+}
+
 void StartFonts() {
 	if (Started) {
 		return;
 	}
 	Started = true;
 
-	style_InitFontsResource();
-
 	const auto name = u"Open Sans"_q;
 
-	for (const auto &file : QDir(u":/gui/fonts/"_q).entryInfoList()) {
-		const auto path = file.canonicalFilePath();
-#ifdef LIB_UI_USE_PANGO
-		LoadCustomFont(ExtractedFontPath(path));
-#else // LIB_UI_USE_PANGO
-		LoadCustomFont(path);
-#endif // !LIB_UI_USE_PANGO
+	if (!CustomFontsPreloaded) {
+		SetPreloadedCustomFonts(PreloadCustomFonts());
 	}
 
-	if (!QFontInfo(name).family().trimmed().startsWith(
-			name,
-			Qt::CaseInsensitive)) {
+	// Checking the resolved family with QFontInfo would populate the system
+	// font database on the calling thread, so trust the registered families.
+	if (!OpenSansLoaded) {
 		const auto text = u"Unable to load '"_q
 			+ name
 			+ u"', expect font metric issues."_q;
@@ -418,24 +465,7 @@ void StartFonts() {
 #endif //  __has_include(<glib.h>)
 	}
 
-	QFont::insertSubstitution(name, u"Vazirmatn UI NL"_q);
-
-#ifdef Q_OS_WIN
-	QFont::insertSubstitutions(name, {
-		// https://qt-project.atlassian.net/browse/QTBUG-134052
-		u"Ebrima"_q,
-		// https://qt-project.atlassian.net/browse/QTBUG-94756
-		u"Nirmala UI"_q,
-	});
-#elif defined Q_OS_MAC // Q_OS_WIN
-	const auto list = QStringList{
-		u"STIXGeneral"_q,
-		u".SF NS Text"_q,
-		u"Helvetica Neue"_q,
-		u"Lucida Grande"_q,
-	};
-	QFont::insertSubstitutions(name, list);
-#endif // Q_OS_MAC
+	PrepareFontSubstitutions();
 }
 
 void DestroyFonts() {

@@ -50,6 +50,14 @@ struct FontResolveResult {
 
 namespace style::internal {
 
+// Registers the bundled fonts and reports whether Open Sans is among them.
+// Safe to call on a worker thread before StartFonts(), which then skips it.
+[[nodiscard]] bool PreloadCustomFonts();
+void SetPreloadedCustomFonts(bool openSansLoaded);
+
+// Installs the platform fallback chain before font metrics are prewarmed.
+void PrepareFontSubstitutions();
+
 void StartFonts();
 
 void DestroyFonts();
