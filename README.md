@@ -16,7 +16,7 @@
 
 A fork of [desktop-app/lib_ui](https://github.com/desktop-app/lib_ui), used by [teagram-desktop](https://github.com/teagramhq/teagram-desktop).
 
-Unlike upstream, it loads the bundled fonts at start without listing the system's fonts, and ends emoji background work cleanly on quit ([compare with upstream](https://github.com/desktop-app/lib_ui/compare/master...teagramhq:lib_ui:teagram)).
+Unlike upstream, it loads the bundled fonts at start without listing the system's fonts, and ends emoji background work cleanly on quit ([compare with upstream](https://github.com/desktop-app/lib_ui/compare/master...teagramhq:lib_ui:teagram)). The comparison also lists a spoiler animation fix, which is upstream's own, backported here.
 
 Report bugs in [teagram-desktop](https://github.com/teagramhq/teagram-desktop/issues).
 
