@@ -27,3 +27,5 @@ GNU General Public License version 3 or later, with an exception that permits li
 ## Not affiliated with Telegram
 
 Teagram is an independent project. It is not affiliated with, endorsed by or connected to Telegram. "Telegram" is a trademark of its owner, used here only to describe protocol compatibility.
+
+See [the missing page](docs/nope.md).
